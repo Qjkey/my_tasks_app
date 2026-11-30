@@ -715,35 +715,23 @@ body.edit-mode .task-row.sub .check {
   align-items: stretch;
   justify-content: flex-start;
   gap: 12px;
-  padding-top: 0;
+  padding-top: 28px;
 }
 
 #tab-streak .streak-hero {
-  padding-top: 16px;
-}
-
-.streak-bar .lists-heading {
-  text-align: center;
-  margin: 0;
+  padding-top: 8px;
 }
 
 .lists-header {
   padding: 12px 14px 8px;
   display: grid;
-  grid-template-columns: 44px 1fr auto;
+  grid-template-columns: 44px 1fr 44px;
   align-items: center;
 }
 
 .lists-header .lists-heading {
   text-align: center;
   margin: 0;
-}
-
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  justify-self: end;
 }
 
 .icon-btn.ghost {
@@ -1324,9 +1312,9 @@ body.welcome-active #app {
   left: 0;
   bottom: 0;
   width: min(78vw, 300px);
-  background: var(--bg-elevated);
+  background: var(--bg);
   border-radius: 0 var(--radius-edge) var(--radius-edge) 0;
-  padding: 18px 12px;
+  padding: 18px 14px;
   padding-top: max(18px, env(safe-area-inset-top, 0px) + 12px);
   display: flex;
   flex-direction: column;
@@ -1334,8 +1322,6 @@ body.welcome-active #app {
   box-shadow: 8px 0 32px rgba(0, 0, 0, 0.35);
   transform: translateX(-105%);
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-  border: 1px solid var(--border);
-  border-left: none;
 }
 
 .side-drawer.open .side-drawer-panel {
@@ -1357,10 +1343,10 @@ body.welcome-active #app {
   font-size: 0.98rem;
   font-weight: 500;
   text-align: left;
-  padding: 12px 16px;
+  padding: 14px 16px;
   cursor: pointer;
   line-height: 1.25;
-  transition: background 0.15s, color 0.15s;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
 }
 
 .side-nav-item:first-child {
@@ -1381,11 +1367,11 @@ body.welcome-active #app {
 }
 
 .side-nav-item.active {
-  background: color-mix(in srgb, var(--accent) 28%, var(--card));
   color: var(--text);
   font-weight: 650;
 }
 
-.side-nav-item:active {
-  transform: scale(0.98);
+/* как у task-card: анимация скругления, без «продавливания» scale */
+.side-nav-item.press-anim {
+  animation: card-press 0.42s ease;
 }

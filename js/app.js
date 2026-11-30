@@ -1067,8 +1067,6 @@ function bindEvents() {
   $("#btn-menu")?.addEventListener("click", () => toggleDrawer());
   $("#btn-lists-menu")?.addEventListener("click", () => toggleDrawer());
   $("#btn-notes-menu")?.addEventListener("click", () => toggleDrawer());
-  $("#btn-lists-back")?.addEventListener("click", () => setTab("week"));
-  $("#btn-streak-back")?.addEventListener("click", () => setTab("week"));
   $("#btn-notes-back")?.addEventListener("click", () => setTab("week"));
   $("#btn-lists-edit")?.addEventListener("click", () => toggleListsEdit());
   $("#btn-lists-done")?.addEventListener("click", () => toggleListsEdit(false));
@@ -1081,7 +1079,10 @@ function bindEvents() {
     }
     const nav = e.target.closest("[data-nav]");
     if (nav) {
-      setTab(nav.dataset.nav);
+      const tab = nav.dataset.nav;
+      playPressAnim(nav);
+      // дать отыграть card-press до закрытия панели
+      setTimeout(() => setTab(tab), 220);
     }
   });
 
