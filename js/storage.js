@@ -1,5 +1,8 @@
 /**
  * Cloudflare KV — store v2 (дни {slots,items} + lists + streak).
+ *
+ * Важно: при ошибке чтения НИКОГДА не пишем в KV (иначе затрём данные пустым store).
+ * Seed из tasks.example.txt — только после успешного GET с exists: false.
  */
 
 import {
@@ -78,8 +81,26 @@ function normalize(data) {
   return migrateFromV1(data);
 }
 
+async function seedFromExample() {
+  const store = emptyStore();
+  try {
+    const res = await fetch("./tasks.example.txt");
+    if (res.ok) {
+      const text = await res.text();
+      applyCode(store, text);
+    }
+  } catch (_) {}
+  return store;
+}
+
+/**
+ * @returns {Promise<{ store: object, ok: boolean, isNew: boolean }>}
+ * ok=false — сеть/API; store пустой только для UI, писать в KV нельзя.
+ * isNew=true — ключа в KV не было (успешный GET), можно засеять и сохранить.
+ */
 export async function loadStore() {
   const payload = await apiGet();
+
   if (payload.exists && payload.data) {
     const store = normalize(payload.data);
     const needsRewrite =
@@ -90,21 +111,15 @@ export async function loadStore() {
         await saveStore(store);
       } catch (_) {}
     }
-    return store;
+    return { store, ok: true, isNew: false };
   }
 
+  // Успешный ответ: данных ещё нет — первый запуск
+  const store = await seedFromExample();
   try {
-    const res = await fetch("./tasks.example.txt");
-    if (res.ok) {
-      const text = await res.text();
-      const store = emptyStore();
-      applyCode(store, text);
-      await saveStore(store);
-      return store;
-    }
+    await saveStore(store);
   } catch (_) {}
-
-  return emptyStore();
+  return { store, ok: true, isNew: true };
 }
 
 export async function saveStore(store) {

@@ -49,6 +49,8 @@ const INFO_ICON = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" s
 
 const state = {
   store: null,
+  /** false после ошибки чтения KV — запрет любых PUT, чтобы не затереть данные */
+  kvWritable: false,
   selectedDay: dayNameFromDate(new Date()),
   editMode: false,
   listsEditMode: false,
@@ -92,10 +94,7 @@ function initTelegram() {
   } catch (_) {}
 
   try {
-    if (w.SettingsButton) {
-      w.SettingsButton.show();
-      w.SettingsButton.onClick(() => setTab("lists"));
-    }
+    w.SettingsButton?.hide?.();
   } catch (_) {}
 }
 
@@ -103,14 +102,48 @@ function syncTelegramChrome() {
   const w = tg();
   if (!w) return;
   try {
-    if (state.tab === "streak" || state.tab === "lists") {
+    if (state.tab === "streak" || state.tab === "lists" || state.tab === "notes") {
       w.BackButton.show();
-      document.title = state.tab === "streak" ? "Огонёк" : "Списки";
+      document.title =
+        state.tab === "streak" ? "Огонёк" : state.tab === "notes" ? "Заметки" : "Списки";
     } else {
       w.BackButton.hide();
       document.title = "Планер";
     }
   } catch (_) {}
+}
+
+function syncSideNav() {
+  $$(".side-nav-item").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.nav === state.tab);
+  });
+}
+
+function openDrawer() {
+  const drawer = $("#side-drawer");
+  if (!drawer) return;
+  syncSideNav();
+  drawer.classList.add("open");
+  drawer.setAttribute("aria-hidden", "false");
+  $$("#btn-menu, #btn-lists-menu, #btn-notes-menu").forEach((b) =>
+    b?.setAttribute("aria-expanded", "true")
+  );
+}
+
+function closeDrawer() {
+  const drawer = $("#side-drawer");
+  if (!drawer) return;
+  drawer.classList.remove("open");
+  drawer.setAttribute("aria-hidden", "true");
+  $$("#btn-menu, #btn-lists-menu, #btn-notes-menu").forEach((b) =>
+    b?.setAttribute("aria-expanded", "false")
+  );
+}
+
+function toggleDrawer() {
+  const drawer = $("#side-drawer");
+  if (drawer?.classList.contains("open")) closeDrawer();
+  else openDrawer();
 }
 
 function itemId(index) {
@@ -417,9 +450,16 @@ function setTab(tab) {
   state.tab = tab;
   if (tab !== "lists" && state.listsEditMode) toggleListsEdit(false);
   if (tab !== "week" && state.editMode) toggleEdit(false);
+  closeDrawer();
   $("#tab-week")?.classList.toggle("active", tab === "week");
   $("#tab-streak")?.classList.toggle("active", tab === "streak");
   $("#tab-lists")?.classList.toggle("active", tab === "lists");
+  const notes = $("#tab-notes");
+  if (notes) {
+    notes.hidden = tab !== "notes";
+    notes.classList.toggle("active", tab === "notes");
+  }
+  syncSideNav();
   syncTelegramChrome();
   if (tab === "streak") renderStreak();
   if (tab === "lists") renderLists();
@@ -648,6 +688,13 @@ function refreshDoneUI() {
 
 async function persist(opts = {}) {
   const { skipCelebrate = false } = opts;
+  if (!state.kvWritable) {
+    tg()?.showAlert?.(
+      "Нет связи с хранилищем. Изменения не сохранены — перезапустите приложение при стабильном интернете."
+    );
+    return;
+  }
+
   const todayKey = toDateKey(new Date());
   const todayName = dayNameFromDate(new Date());
   const wasDone = !!state.store.streak?.history?.[todayKey];
@@ -1017,10 +1064,26 @@ function bindEvents() {
   $("#btn-edit").addEventListener("click", () => toggleEdit());
   $("#btn-done-edit").addEventListener("click", () => toggleEdit(false));
   $("#btn-add-task").addEventListener("click", () => openAddModal(null));
-  $("#btn-to-streak").addEventListener("click", () => setTab("streak"));
+  $("#btn-menu")?.addEventListener("click", () => toggleDrawer());
+  $("#btn-lists-menu")?.addEventListener("click", () => toggleDrawer());
+  $("#btn-notes-menu")?.addEventListener("click", () => toggleDrawer());
+  $("#btn-lists-back")?.addEventListener("click", () => setTab("week"));
+  $("#btn-streak-back")?.addEventListener("click", () => setTab("week"));
+  $("#btn-notes-back")?.addEventListener("click", () => setTab("week"));
   $("#btn-lists-edit")?.addEventListener("click", () => toggleListsEdit());
   $("#btn-lists-done")?.addEventListener("click", () => toggleListsEdit(false));
   $("#btn-lists-add")?.addEventListener("click", () => openAddNewListModal());
+
+  $("#side-drawer")?.addEventListener("click", (e) => {
+    if (e.target.closest("[data-close-drawer]")) {
+      closeDrawer();
+      return;
+    }
+    const nav = e.target.closest("[data-nav]");
+    if (nav) {
+      setTab(nav.dataset.nav);
+    }
+  });
 
   $("#task-list").addEventListener("click", (e) => {
     const delSub = e.target.closest("[data-delete-sub]");
@@ -1220,6 +1283,14 @@ function ensureProfileFields() {
 /** Первый запуск: спросить имя и мотивацию через prompt */
 async function ensureProfile() {
   const p = ensureProfileFields();
+
+  // без успешной загрузки KV — не спрашиваем и не пишем (иначе затрём базу)
+  if (!state.kvWritable) {
+    if (!String(p.name || "").trim()) p.name = "Друг";
+    if (!String(p.motto || "").trim()) p.motto = "Действие рождает мотивацию";
+    return p;
+  }
+
   let changed = false;
 
   if (!String(p.name || "").trim()) {
@@ -1321,24 +1392,38 @@ async function boot() {
   bindEvents();
   const fontReady = waitWelcomeFont();
 
+  state.kvWritable = false;
   try {
-    state.store = await loadStore();
+    const loaded = await loadStore();
+    state.store = loaded.store;
+    state.kvWritable = loaded.ok === true;
   } catch (err) {
     console.error(err);
     state.store = emptyStore();
+    state.kvWritable = false;
     tg()?.showAlert?.(
-      "Не удалось загрузить данные из KV. Проверьте binding PLANER_KV и передеплойте сайт."
+      "Не удалось загрузить данные. База не изменена — откройте планер при стабильном интернете."
     );
   }
 
-  ensureRecurAnchors(state.store);
-  await ensureProfile();
-
-  evaluateStreak(state.store, new Date());
-  ensureWeekTaskStatuses(state.store, new Date());
-  try {
-    await saveStore(state.store);
-  } catch (_) {}
+  if (state.kvWritable) {
+    ensureRecurAnchors(state.store);
+    await ensureProfile();
+    evaluateStreak(state.store, new Date());
+    ensureWeekTaskStatuses(state.store, new Date());
+    try {
+      await saveStore(state.store);
+    } catch (_) {}
+  } else {
+    // только UI, без записи в KV
+    ensureProfileFields();
+    if (!String(state.store.profile?.name || "").trim()) {
+      state.store.profile.name = "Друг";
+    }
+    if (!String(state.store.profile?.motto || "").trim()) {
+      state.store.profile.motto = "Действие рождает мотивацию";
+    }
+  }
 
   state.selectedDay = dayNameFromDate(new Date());
   // сброс раскрытий списков при старте

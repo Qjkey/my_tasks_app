@@ -35,9 +35,9 @@
           </svg>
         </button>
 
-        <button type="button" id="btn-to-streak" class="icon-btn" title="Огонёк" aria-label="Огонёк">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-            <path d="M12 2c.4 3.2-1.6 5.4-3.2 7C7 10.7 6 12.5 6 15a6 6 0 0 0 12 0c0-2.8-1.2-4.8-2.4-6.4C14.3 7 13.2 5.5 12 2z" opacity=".9"/>
+        <button type="button" id="btn-menu" class="icon-btn" title="Меню" aria-label="Меню" aria-expanded="false" aria-controls="side-drawer">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
           </svg>
         </button>
       </header>
@@ -57,6 +57,15 @@
 
     <!-- ===== Огонёк ===== -->
     <section id="tab-streak" class="tab" aria-label="Огонёк">
+      <header class="top-bar streak-bar">
+        <button type="button" id="btn-streak-back" class="icon-btn" title="Назад" aria-label="Назад">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+        </button>
+        <h1 class="lists-heading">Огонёк</h1>
+        <span class="icon-btn ghost" aria-hidden="true"></span>
+      </header>
       <div class="streak-hero">
         <div class="flame-wrap" aria-hidden="true">
           <svg class="flame-icon" viewBox="0 0 64 80" width="88" height="110" aria-hidden="true">
@@ -76,13 +85,24 @@
     <!-- ===== Адаптивные списки ===== -->
     <section id="tab-lists" class="tab" aria-label="Списки">
       <header class="lists-header top-bar">
-        <button type="button" id="btn-lists-edit" class="icon-btn" title="Редактировать" aria-label="Редактировать">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+        <button type="button" id="btn-lists-back" class="icon-btn" title="Назад" aria-label="Назад">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
           </svg>
         </button>
         <h1 class="lists-heading">Списки</h1>
-        <span class="icon-btn ghost" aria-hidden="true"></span>
+        <div class="header-actions">
+          <button type="button" id="btn-lists-edit" class="icon-btn" title="Редактировать" aria-label="Редактировать">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+            </svg>
+          </button>
+          <button type="button" id="btn-lists-menu" class="icon-btn" title="Меню" aria-label="Меню" aria-expanded="false" aria-controls="side-drawer">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
+            </svg>
+          </button>
+        </div>
       </header>
       <div id="lists-edit-toolbar" class="edit-toolbar sticky-group hidden">
         <button type="button" id="btn-lists-add" class="toolbar-btn primary">Добавить</button>
@@ -90,6 +110,37 @@
       </div>
       <main id="lists-root" class="task-list lists-root"></main>
     </section>
+
+    <!-- ===== Заметки (пока скрыта) ===== -->
+    <section id="tab-notes" class="tab" aria-label="Заметки" hidden>
+      <header class="top-bar">
+        <button type="button" id="btn-notes-back" class="icon-btn" title="Назад" aria-label="Назад">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+        </button>
+        <h1 class="lists-heading">Заметки</h1>
+        <button type="button" id="btn-notes-menu" class="icon-btn" title="Меню" aria-label="Меню" aria-expanded="false" aria-controls="side-drawer">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
+          </svg>
+        </button>
+      </header>
+      <main class="task-list">
+        <p class="lists-empty soft">Скоро здесь будут заметки</p>
+      </main>
+    </section>
+  </div>
+
+  <!-- Бургер-меню -->
+  <div id="side-drawer" class="side-drawer" aria-hidden="true">
+    <div class="side-drawer-backdrop" data-close-drawer></div>
+    <nav class="side-drawer-panel" role="navigation" aria-label="Разделы">
+      <button type="button" class="side-nav-item active" data-nav="week">Главная</button>
+      <button type="button" class="side-nav-item" data-nav="lists">Списки</button>
+      <!-- Заметки пока скрыты: data-nav="notes" -->
+      <button type="button" class="side-nav-item" data-nav="streak">Огонёк</button>
+    </nav>
   </div>
 
   <!-- Модалка добавления задачи -->
