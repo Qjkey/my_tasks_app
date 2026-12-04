@@ -174,7 +174,33 @@
   <!-- Редактор заметки (полный экран, выход — BackButton) -->
   <div id="modal-note" class="modal hidden" role="dialog" aria-modal="true" aria-label="Заметка">
     <div class="modal-sheet note-sheet">
-      <textarea id="note-textarea" class="note-editor-area" spellcheck="true" placeholder="Текст заметки…"></textarea>
+      <div id="note-editor" class="note-editor-area" contenteditable="true" spellcheck="true" data-placeholder="Текст заметки…"></div>
+      <div class="note-format-bar" aria-label="Форматирование">
+        <div class="note-format-pill">
+          <button type="button" class="note-fmt-btn" data-note-fmt="bullet" title="Список" aria-label="Маркированный список">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/>
+              <circle cx="5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="5" cy="18" r="1.2" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
+          <button type="button" class="note-fmt-btn" data-note-fmt="number" title="Нумерованный список" aria-label="Нумерованный список">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path d="M4 6h2v1H5v1h1v1H4V6zm0 5h2v.5H4.5V12H6v.5H4V11zm0 4.5h1.2c.4 0 .8.2.8.6 0 .3-.2.5-.5.6l.7.8H5.1l-.5-.6h-.2v.6H4v-2zM10 6h10v2H10V6zm0 5h10v2H10v-2zm0 5h10v2H10v-2z"/>
+            </svg>
+          </button>
+          <button type="button" class="note-fmt-btn" data-note-fmt="bold" title="Жирный" aria-label="Жирный"><span class="note-fmt-letter">B</span></button>
+          <button type="button" class="note-fmt-btn" data-note-fmt="italic" title="Курсив" aria-label="Курсив"><span class="note-fmt-letter italic">I</span></button>
+          <button type="button" class="note-fmt-btn" data-note-fmt="heading" title="Заголовок" aria-label="Заголовок"><span class="note-fmt-letter heading">Aa</span></button>
+          <button type="button" class="note-fmt-btn" data-note-fmt="check" title="Чекбоксы" aria-label="Список с чекбоксами">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <rect x="4" y="4" width="7" height="7" rx="3.5"/><polyline points="5.5 7.5 7 9 10 6" stroke-width="1.8"/>
+              <line x1="14" y1="7.5" x2="20" y2="7.5"/>
+              <rect x="4" y="13" width="7" height="7" rx="3.5"/>
+              <line x1="14" y1="16.5" x2="20" y2="16.5"/>
+            </svg>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 

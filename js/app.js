@@ -33,6 +33,14 @@ import {
   isHomeworkUrgent,
   homeworkListHasUrgent,
 } from "./homework.js";
+import {
+  storedToEditorHtml,
+  plainTextFromHtml,
+  bindNoteEditor,
+  applyNoteFormat,
+  ensureEditorHasLine,
+  renumberNoteLines,
+} from "./notes-editor.js";
 
 const DELETE_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
   <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
@@ -482,9 +490,8 @@ function setTab(tab) {
   if (tab === "week") renderTasks();
 }
 
-function notePreviewText(text) {
-  const t = String(text || "").trim();
-  return t || "";
+function notePreviewText(stored) {
+  return plainTextFromHtml(stored || "");
 }
 
 function renderNotes() {
@@ -537,26 +544,48 @@ function toggleNotesEdit(force) {
   renderNotes();
 }
 
+function getNoteEditorEl() {
+  return $("#note-editor");
+}
+
+function syncNoteEditorEmpty() {
+  const ed = getNoteEditorEl();
+  if (!ed) return;
+  const plain = plainTextFromHtml(ed.innerHTML);
+  ed.dataset.empty = plain ? "0" : "1";
+}
+
 function openNoteEditor(noteId) {
   if (!state.store.notes) state.store.notes = {};
   const note = state.store.notes[String(noteId)];
   if (!note) return;
   state.editingNoteId = String(noteId);
-  state.noteDraftOriginal = note.text || "";
-  $("#note-textarea").value = state.noteDraftOriginal;
+  const ed = getNoteEditorEl();
+  if (ed) {
+    ed.innerHTML = storedToEditorHtml(note.text || "");
+    ensureEditorHasLine(ed);
+    renumberNoteLines(ed);
+    // после нормализации DOM браузером — чтобы ложный dirty не срабатывал
+    state.noteDraftOriginal = ed.innerHTML;
+    syncNoteEditorEmpty();
+    bindNoteEditor(ed, { onChange: syncNoteEditorEmpty });
+  } else {
+    state.noteDraftOriginal = note.text || "";
+  }
   openModal("modal-note");
   syncTelegramChrome();
-  setTimeout(() => $("#note-textarea")?.focus(), 50);
+  setTimeout(() => ed?.focus(), 50);
 }
 
-/** Выход из заметки: сохранить только если текст изменился */
+/** Выход из заметки: сохранить только если содержимое изменилось */
 function closeNoteEditor() {
   const id = state.editingNoteId;
   if (!id) return;
-  const text = $("#note-textarea")?.value || "";
-  const changed = text !== state.noteDraftOriginal;
+  const ed = getNoteEditorEl();
+  const html = ed?.innerHTML || "";
+  const changed = html !== state.noteDraftOriginal;
   if (changed && state.store.notes?.[id]) {
-    state.store.notes[id].text = text;
+    state.store.notes[id].text = html;
     state.store.notes[id].updatedAt = new Date().toISOString();
   }
   state.editingNoteId = null;
@@ -600,7 +629,7 @@ function renderLists() {
   }
 
   root.innerHTML = entries
-    .map(([listId, list]) => {
+    .map(([listId, list], i) => {
       const id = listViewId(listId);
       const open = state.expanded.has(id);
       const tasks = list.tasks || [];
@@ -611,7 +640,8 @@ function renderLists() {
       const isHw = isHomeworkList(list);
       const listUrgent = isHw && homeworkListHasUrgent(list);
 
-      return `<article class="task-card ${open ? "expanded" : ""}${draftMark}" data-id="${id}" data-list-id="${listId}" data-kind="list">
+      const pos = slotPosClass(i, entries.length);
+      return `<article class="task-card ${pos} ${open ? "expanded" : ""}${draftMark}" data-id="${id}" data-list-id="${listId}" data-kind="list">
         <div class="task-row">
           <button type="button" class="check ${done ? "done" : ""}" data-list-toggle="${listId}" data-parent-toggle="1" aria-label="Готово"></button>
           <div class="title-wrap">
@@ -1191,6 +1221,17 @@ function bindEvents() {
   $("#btn-notes-menu")?.addEventListener("click", () => toggleDrawer());
   $("#btn-notes-edit")?.addEventListener("click", () => toggleNotesEdit());
   $("#btn-notes-add")?.addEventListener("click", () => addNote());
+  $("#modal-note")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-note-fmt]");
+    if (!btn) return;
+    e.preventDefault();
+    applyNoteFormat(getNoteEditorEl(), btn.dataset.noteFmt);
+    syncNoteEditorEmpty();
+  });
+  // не давать панели уводить фокус с редактора
+  $$(".note-fmt-btn").forEach((b) => {
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+  });
   $("#btn-lists-edit")?.addEventListener("click", () => toggleListsEdit());
   $("#btn-lists-done")?.addEventListener("click", () => toggleListsEdit(false));
   $("#btn-lists-add")?.addEventListener("click", () => openAddNewListModal());
