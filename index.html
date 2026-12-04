@@ -171,16 +171,10 @@
     </div>
   </div>
 
-  <!-- Редактор заметки -->
-  <div id="modal-note" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-note-title">
-    <div class="modal-backdrop" data-close="modal-note"></div>
-    <div class="modal-sheet wide">
-      <h2 id="modal-note-title">Заметка</h2>
+  <!-- Редактор заметки (полный экран, выход — BackButton) -->
+  <div id="modal-note" class="modal hidden" role="dialog" aria-modal="true" aria-label="Заметка">
+    <div class="modal-sheet note-sheet">
       <textarea id="note-textarea" class="note-editor-area" spellcheck="true" placeholder="Текст заметки…"></textarea>
-      <div class="modal-actions sticky-group">
-        <button type="button" class="modal-btn ghost" data-close="modal-note">Закрыть</button>
-        <button type="button" class="modal-btn accent" id="btn-save-note">Сохранить</button>
-      </div>
     </div>
   </div>
 

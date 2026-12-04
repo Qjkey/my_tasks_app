@@ -1334,10 +1334,10 @@ body.welcome-active #app {
 }
 
 .side-nav-item {
-  --r-tl: var(--radius-edge);
-  --r-tr: var(--radius-edge);
-  --r-br: var(--radius-edge);
-  --r-bl: var(--radius-edge);
+  --r-tl: var(--radius);
+  --r-tr: var(--radius);
+  --r-br: var(--radius);
+  --r-bl: var(--radius);
   width: 100%;
   min-height: 44px;
   border: none;
@@ -1352,6 +1352,23 @@ body.welcome-active #app {
   cursor: pointer;
   line-height: 1.25;
   transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+.side-nav-item:first-child {
+  --r-tl: var(--radius-edge);
+  --r-tr: var(--radius-edge);
+}
+
+.side-nav-item:last-child {
+  --r-br: var(--radius-edge);
+  --r-bl: var(--radius-edge);
+}
+
+.side-nav-item:only-child {
+  --r-tl: var(--radius-edge);
+  --r-tr: var(--radius-edge);
+  --r-br: var(--radius-edge);
+  --r-bl: var(--radius-edge);
 }
 
 .side-nav-item.active {
@@ -1424,19 +1441,41 @@ body.notes-edit-mode .note-card {
   padding-top: 36px;
 }
 
+#modal-note {
+  padding: 0;
+  align-items: stretch;
+  z-index: 130;
+}
+
+#modal-note .note-sheet {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  border: none;
+  animation: none;
+  padding: 12px 14px;
+  padding-top: max(12px, env(safe-area-inset-top, 0px) + 8px);
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px) + 8px);
+  background: var(--bg);
+  gap: 0;
+}
+
 .note-editor-area {
   width: 100%;
-  min-height: min(55vh, 420px);
+  height: 100%;
+  min-height: 0;
   flex: 1;
   border: none;
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
   font-size: 1rem;
   line-height: 1.45;
-  padding: 14px;
-  resize: vertical;
+  padding: 4px 2px;
+  resize: none;
   outline: none;
   user-select: text;
 }

@@ -56,6 +56,7 @@ const state = {
   listsEditMode: false,
   notesEditMode: false,
   editingNoteId: null,
+  noteDraftOriginal: "",
   addTarget: null, // null | { listId } | { newList: true }
   expanded: new Set(),
   descOpen: new Set(),
@@ -92,7 +93,13 @@ function initTelegram() {
 
   try {
     w.BackButton.hide();
-    w.BackButton.onClick(() => setTab("week"));
+    w.BackButton.onClick(() => {
+      if (state.editingNoteId) {
+        closeNoteEditor();
+        return;
+      }
+      setTab("week");
+    });
   } catch (_) {}
 
   try {
@@ -104,6 +111,11 @@ function syncTelegramChrome() {
   const w = tg();
   if (!w) return;
   try {
+    if (state.editingNoteId) {
+      w.BackButton.show();
+      document.title = "Заметка";
+      return;
+    }
     if (state.tab === "streak" || state.tab === "lists" || state.tab === "notes") {
       w.BackButton.show();
       document.title =
@@ -530,30 +542,29 @@ function openNoteEditor(noteId) {
   const note = state.store.notes[String(noteId)];
   if (!note) return;
   state.editingNoteId = String(noteId);
-  $("#note-textarea").value = note.text || "";
+  state.noteDraftOriginal = note.text || "";
+  $("#note-textarea").value = state.noteDraftOriginal;
   openModal("modal-note");
+  syncTelegramChrome();
   setTimeout(() => $("#note-textarea")?.focus(), 50);
 }
 
-function flushNoteEditor() {
+/** Выход из заметки: сохранить только если текст изменился */
+function closeNoteEditor() {
   const id = state.editingNoteId;
-  if (!id || !state.store.notes?.[id]) {
-    state.editingNoteId = null;
-    return false;
+  if (!id) return;
+  const text = $("#note-textarea")?.value || "";
+  const changed = text !== state.noteDraftOriginal;
+  if (changed && state.store.notes?.[id]) {
+    state.store.notes[id].text = text;
+    state.store.notes[id].updatedAt = new Date().toISOString();
   }
-  state.store.notes[id].text = $("#note-textarea")?.value || "";
-  state.store.notes[id].updatedAt = new Date().toISOString();
   state.editingNoteId = null;
-  return true;
-}
-
-function saveNoteEditor() {
-  const changed = flushNoteEditor();
-  closeModal("modal-note");
-  if (changed) {
-    renderNotes();
-    persist({ skipCelebrate: true });
-  }
+  state.noteDraftOriginal = "";
+  $("#modal-note")?.classList.add("hidden");
+  renderNotes();
+  syncTelegramChrome();
+  if (changed) persist({ skipCelebrate: true });
 }
 
 function addNote() {
@@ -982,9 +993,8 @@ function openModal(id) {
 function closeModal(id) {
   if (id === "modal-code") setCodeFullscreen(false);
   if (id === "modal-note" && state.editingNoteId) {
-    flushNoteEditor();
-    renderNotes();
-    persist({ skipCelebrate: true });
+    closeNoteEditor();
+    return;
   }
   $(`#${id}`).classList.add("hidden");
   if (id === "modal-add") {
@@ -1181,7 +1191,6 @@ function bindEvents() {
   $("#btn-notes-menu")?.addEventListener("click", () => toggleDrawer());
   $("#btn-notes-edit")?.addEventListener("click", () => toggleNotesEdit());
   $("#btn-notes-add")?.addEventListener("click", () => addNote());
-  $("#btn-save-note")?.addEventListener("click", () => saveNoteEditor());
   $("#btn-lists-edit")?.addEventListener("click", () => toggleListsEdit());
   $("#btn-lists-done")?.addEventListener("click", () => toggleListsEdit(false));
   $("#btn-lists-add")?.addEventListener("click", () => openAddNewListModal());
@@ -1448,8 +1457,20 @@ async function ensureProfile() {
   return p;
 }
 
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
+function sleep(ms, shouldAbort) {
+  return new Promise((resolve) => {
+    if (shouldAbort?.()) {
+      resolve();
+      return;
+    }
+    const t0 = Date.now();
+    const id = setInterval(() => {
+      if (shouldAbort?.() || Date.now() - t0 >= ms) {
+        clearInterval(id);
+        resolve();
+      }
+    }, 40);
+  });
 }
 
 /** Ждём загрузку Macintosh Skeletal, чтобы не мигал системный шрифт */
@@ -1464,7 +1485,8 @@ async function waitWelcomeFont() {
   } catch (_) {}
 }
 
-/** Приветственный экран уже в DOM; только анимация текста → пауза 3с → уход */
+/** Приветственный экран уже в DOM; только анимация текста → пауза 3с → уход.
+ *  Два тапа по экрану — сразу пропустить анимацию. */
 async function playWelcomeSplash() {
   const p = ensureProfileFields();
   const splash = $("#welcome-splash");
@@ -1478,6 +1500,15 @@ async function playWelcomeSplash() {
   const line1 = `${p.name},`;
   const line2 = "С возвращением";
   const full = `${line1}\n${line2}`;
+  let skipped = false;
+  let lastTap = 0;
+
+  const onTap = () => {
+    const now = Date.now();
+    if (now - lastTap < 400) skipped = true;
+    lastTap = now;
+  };
+  splash.addEventListener("pointerup", onTap);
 
   splash.hidden = false;
   splash.classList.remove("leaving");
@@ -1490,20 +1521,24 @@ async function playWelcomeSplash() {
   await waitWelcomeFont();
   greetEl.classList.add("font-ready");
 
-  // печать по символам (~0.9 с)
-  const chars = [...full];
-  const step = Math.max(28, Math.min(55, Math.floor(900 / Math.max(chars.length, 1))));
-  for (let i = 0; i < chars.length; i++) {
-    greetEl.textContent += chars[i];
-    await sleep(step);
+  if (!skipped) {
+    const chars = [...full];
+    const step = Math.max(28, Math.min(55, Math.floor(900 / Math.max(chars.length, 1))));
+    for (let i = 0; i < chars.length; i++) {
+      if (skipped) break;
+      greetEl.textContent += chars[i];
+      await sleep(step, () => skipped);
+    }
   }
 
+  greetEl.textContent = full;
   mottoEl.classList.add("show");
-  // пауза после окончания анимации текста перед переходом в планер
-  await sleep(3000);
+
+  if (!skipped) await sleep(3000, () => skipped);
 
   splash.classList.add("leaving");
-  await sleep(550);
+  await sleep(skipped ? 200 : 550);
+  splash.removeEventListener("pointerup", onTap);
 
   splash.classList.remove("leaving");
   splash.hidden = true;
