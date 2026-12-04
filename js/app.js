@@ -54,6 +54,8 @@ const state = {
   selectedDay: dayNameFromDate(new Date()),
   editMode: false,
   listsEditMode: false,
+  notesEditMode: false,
+  editingNoteId: null,
   addTarget: null, // null | { listId } | { newList: true }
   expanded: new Set(),
   descOpen: new Set(),
@@ -449,6 +451,7 @@ function renderStreak() {
 function setTab(tab) {
   state.tab = tab;
   if (tab !== "lists" && state.listsEditMode) toggleListsEdit(false);
+  if (tab !== "notes" && state.notesEditMode) toggleNotesEdit(false);
   if (tab !== "week" && state.editMode) toggleEdit(false);
   closeDrawer();
   $("#tab-week")?.classList.toggle("active", tab === "week");
@@ -463,7 +466,111 @@ function setTab(tab) {
   syncTelegramChrome();
   if (tab === "streak") renderStreak();
   if (tab === "lists") renderLists();
+  if (tab === "notes") renderNotes();
   if (tab === "week") renderTasks();
+}
+
+function notePreviewText(text) {
+  const t = String(text || "").trim();
+  return t || "";
+}
+
+function renderNotes() {
+  const root = $("#notes-root");
+  if (!root) return;
+  if (!state.store.notes) state.store.notes = {};
+
+  const entries = Object.entries(state.store.notes).sort((a, b) => {
+    const ta = a[1]?.updatedAt || "";
+    const tb = b[1]?.updatedAt || "";
+    return tb.localeCompare(ta) || Number(b[0]) - Number(a[0]);
+  });
+
+  if (!entries.length) {
+    root.innerHTML = state.notesEditMode
+      ? `<p class="lists-empty soft">Нажмите «Добавить», чтобы создать заметку</p>`
+      : `<p class="lists-empty soft">Пока нет заметок</p>`;
+    return;
+  }
+
+  root.innerHTML = `<div class="notes-grid">${entries
+    .map(([id, note]) => {
+      const text = notePreviewText(note.text);
+      const empty = !text;
+      return `<article class="note-card ${empty ? "empty" : ""}" data-note-id="${escapeHtml(id)}">
+        ${
+          state.notesEditMode
+            ? `<button type="button" class="delete-btn note-delete" data-delete-note="${escapeHtml(id)}" aria-label="Удалить">${DELETE_ICON}</button>`
+            : ""
+        }
+        <div class="note-card-preview">${escapeHtml(text)}</div>
+      </article>`;
+    })
+    .join("")}</div>`;
+}
+
+function nextNoteId() {
+  const ids = Object.keys(state.store.notes || {})
+    .map(Number)
+    .filter((n) => !Number.isNaN(n));
+  return String((ids.length ? Math.max(...ids) : 0) + 1);
+}
+
+function toggleNotesEdit(force) {
+  const next = typeof force === "boolean" ? force : !state.notesEditMode;
+  state.notesEditMode = next;
+  document.body.classList.toggle("notes-edit-mode", state.notesEditMode);
+  $("#btn-notes-edit")?.classList.toggle("active", state.notesEditMode);
+  $("#notes-edit-toolbar")?.classList.toggle("hidden", !state.notesEditMode);
+  renderNotes();
+}
+
+function openNoteEditor(noteId) {
+  if (!state.store.notes) state.store.notes = {};
+  const note = state.store.notes[String(noteId)];
+  if (!note) return;
+  state.editingNoteId = String(noteId);
+  $("#note-textarea").value = note.text || "";
+  openModal("modal-note");
+  setTimeout(() => $("#note-textarea")?.focus(), 50);
+}
+
+function flushNoteEditor() {
+  const id = state.editingNoteId;
+  if (!id || !state.store.notes?.[id]) {
+    state.editingNoteId = null;
+    return false;
+  }
+  state.store.notes[id].text = $("#note-textarea")?.value || "";
+  state.store.notes[id].updatedAt = new Date().toISOString();
+  state.editingNoteId = null;
+  return true;
+}
+
+function saveNoteEditor() {
+  const changed = flushNoteEditor();
+  closeModal("modal-note");
+  if (changed) {
+    renderNotes();
+    persist({ skipCelebrate: true });
+  }
+}
+
+function addNote() {
+  if (!state.store.notes) state.store.notes = {};
+  const id = nextNoteId();
+  state.store.notes[id] = { text: "", updatedAt: new Date().toISOString() };
+  renderNotes();
+  openNoteEditor(id);
+  persist({ skipCelebrate: true });
+}
+
+function deleteNote(noteId) {
+  if (!state.store.notes?.[String(noteId)]) return;
+  delete state.store.notes[String(noteId)];
+  renderNotes();
+  persist({ skipCelebrate: true });
+  tg()?.HapticFeedback?.impactOccurred?.("medium");
 }
 
 function renderLists() {
@@ -874,6 +981,11 @@ function openModal(id) {
 
 function closeModal(id) {
   if (id === "modal-code") setCodeFullscreen(false);
+  if (id === "modal-note" && state.editingNoteId) {
+    flushNoteEditor();
+    renderNotes();
+    persist({ skipCelebrate: true });
+  }
   $(`#${id}`).classList.add("hidden");
   if (id === "modal-add") {
     $("#add-task-input").placeholder = "Название задачи";
@@ -1067,10 +1179,25 @@ function bindEvents() {
   $("#btn-menu")?.addEventListener("click", () => toggleDrawer());
   $("#btn-lists-menu")?.addEventListener("click", () => toggleDrawer());
   $("#btn-notes-menu")?.addEventListener("click", () => toggleDrawer());
-  $("#btn-notes-back")?.addEventListener("click", () => setTab("week"));
+  $("#btn-notes-edit")?.addEventListener("click", () => toggleNotesEdit());
+  $("#btn-notes-add")?.addEventListener("click", () => addNote());
+  $("#btn-save-note")?.addEventListener("click", () => saveNoteEditor());
   $("#btn-lists-edit")?.addEventListener("click", () => toggleListsEdit());
   $("#btn-lists-done")?.addEventListener("click", () => toggleListsEdit(false));
   $("#btn-lists-add")?.addEventListener("click", () => openAddNewListModal());
+
+  $("#notes-root")?.addEventListener("click", (e) => {
+    const del = e.target.closest("[data-delete-note]");
+    if (del) {
+      e.stopPropagation();
+      deleteNote(del.dataset.deleteNote);
+      return;
+    }
+    const card = e.target.closest("[data-note-id]");
+    if (!card) return;
+    playPressAnim(card);
+    openNoteEditor(card.dataset.noteId);
+  });
 
   $("#side-drawer")?.addEventListener("click", (e) => {
     if (e.target.closest("[data-close-drawer]")) {

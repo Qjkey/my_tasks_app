@@ -212,6 +212,10 @@ textarea {
   grid-template-columns: 1fr 1fr;
 }
 
+#notes-edit-toolbar {
+  grid-template-columns: 1fr;
+}
+
 .edit-toolbar.hidden {
   display: none;
 }
@@ -1311,14 +1315,15 @@ body.welcome-active #app {
   top: 0;
   left: 0;
   bottom: 0;
-  width: min(78vw, 300px);
+  width: 50vw;
+  max-width: 50%;
   background: var(--bg);
   border-radius: 0 var(--radius-edge) var(--radius-edge) 0;
   padding: 18px 14px;
   padding-top: max(18px, env(safe-area-inset-top, 0px) + 12px);
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 6px;
   box-shadow: 8px 0 32px rgba(0, 0, 0, 0.35);
   transform: translateX(-105%);
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1329,10 +1334,10 @@ body.welcome-active #app {
 }
 
 .side-nav-item {
-  --r-tl: var(--radius);
-  --r-tr: var(--radius);
-  --r-br: var(--radius);
-  --r-bl: var(--radius);
+  --r-tl: var(--radius-edge);
+  --r-tr: var(--radius-edge);
+  --r-br: var(--radius-edge);
+  --r-bl: var(--radius-edge);
   width: 100%;
   min-height: 44px;
   border: none;
@@ -1349,29 +1354,89 @@ body.welcome-active #app {
   transition: background 0.15s, color 0.15s, box-shadow 0.15s;
 }
 
-.side-nav-item:first-child {
-  --r-tl: var(--radius-edge);
-  --r-tr: var(--radius-edge);
-}
-
-.side-nav-item:last-child {
-  --r-br: var(--radius-edge);
-  --r-bl: var(--radius-edge);
-}
-
-.side-nav-item:only-child {
-  --r-tl: var(--radius-edge);
-  --r-tr: var(--radius-edge);
-  --r-br: var(--radius-edge);
-  --r-bl: var(--radius-edge);
-}
-
 .side-nav-item.active {
-  color: var(--text);
+  background: var(--accent);
+  color: #ffffff;
   font-weight: 650;
 }
 
 /* как у task-card: анимация скругления, без «продавливания» scale */
 .side-nav-item.press-anim {
   animation: card-press 0.42s ease;
+}
+
+/* ===== Notes ===== */
+.notes-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 4px 0 20px;
+}
+
+.note-card {
+  --r-tl: var(--radius-edge);
+  --r-tr: var(--radius-edge);
+  --r-br: var(--radius-edge);
+  --r-bl: var(--radius-edge);
+  position: relative;
+  background: var(--card);
+  border-radius: var(--r-tl) var(--r-tr) var(--r-br) var(--r-bl);
+  min-height: 140px;
+  max-height: 180px;
+  padding: 12px 12px 14px;
+  cursor: pointer;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-word;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+
+.note-card.press-anim {
+  animation: card-press 0.42s ease;
+}
+
+.note-card-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 8;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  opacity: 0.92;
+}
+
+.note-card-preview:empty::before,
+.note-card.empty .note-card-preview::before {
+  content: "Пустая заметка";
+  opacity: 0.55;
+  font-style: italic;
+}
+
+.note-card .note-delete {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+}
+
+body.notes-edit-mode .note-card {
+  padding-top: 36px;
+}
+
+.note-editor-area {
+  width: 100%;
+  min-height: min(55vh, 420px);
+  flex: 1;
+  border: none;
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.45;
+  padding: 14px;
+  resize: vertical;
+  outline: none;
+  user-select: text;
 }

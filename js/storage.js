@@ -53,10 +53,12 @@ async function apiPut(store) {
 
 function normalizeDayData(raw) {
   if (!raw) return emptyDay();
-  if (Array.isArray(raw)) return { slots: [], items: raw };
+  if (Array.isArray(raw)) return { slots: [], items: raw, dayEnd: null };
+  const dayEnd = raw.dayEnd || null;
   return {
-    slots: finalizeSlots(raw.slots || []),
+    slots: finalizeSlots(raw.slots || [], dayEnd),
     items: Array.isArray(raw.items) ? raw.items : [],
+    dayEnd,
   };
 }
 
@@ -66,6 +68,7 @@ function normalize(data) {
     const store = emptyStore();
     for (const d of DAYS) store[d] = normalizeDayData(data[d]);
     store.lists = data.lists || {};
+    store.notes = data.notes && typeof data.notes === "object" ? data.notes : {};
     store.profile = {
       name: data.profile?.name || "",
       motto: data.profile?.motto || "",
@@ -129,8 +132,9 @@ export async function saveStore(store) {
   for (const d of DAYS) {
     const day = ensureDay(store, d);
     clean[d] = {
-      slots: finalizeSlots(day.slots),
+      slots: finalizeSlots(day.slots, day.dayEnd),
       items: day.items || [],
+      dayEnd: day.dayEnd || null,
     };
   }
 
@@ -144,6 +148,14 @@ export async function saveStore(store) {
     }
     const { draft, ...rest } = list;
     clean.lists[id] = rest;
+  }
+
+  clean.notes = {};
+  for (const [id, note] of Object.entries(store.notes || {})) {
+    clean.notes[id] = {
+      text: String(note?.text || ""),
+      updatedAt: note?.updatedAt || null,
+    };
   }
 
   clean.streak = store.streak || clean.streak;

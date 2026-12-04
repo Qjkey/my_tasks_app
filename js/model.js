@@ -82,13 +82,14 @@ export function addDays(date, n) {
 }
 
 export function emptyDay() {
-  return { slots: [], items: [] };
+  return { slots: [], items: [], dayEnd: null };
 }
 
 export function emptyStore() {
   const store = {
     version: 2,
     lists: {},
+    notes: {},
     profile: { name: "", motto: "" },
     streak: { count: 0, lastSuccessDate: null, history: {}, statusWeek: null },
     updatedAt: null,
@@ -129,11 +130,12 @@ export function ensureDay(store, dayName) {
     return store[dayName];
   }
   if (Array.isArray(raw)) {
-    store[dayName] = { slots: [], items: raw };
+    store[dayName] = { slots: [], items: raw, dayEnd: null };
     return store[dayName];
   }
   if (!Array.isArray(raw.slots)) raw.slots = [];
   if (!Array.isArray(raw.items)) raw.items = [];
+  if (raw.dayEnd == null) raw.dayEnd = null;
   return raw;
 }
 
@@ -159,16 +161,18 @@ export function formatTime(hhmm) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-export function finalizeSlots(slots) {
+export function finalizeSlots(slots, dayEnd = null) {
+  const endDefault =
+    dayEnd && timeToMinutes(dayEnd) != null ? formatTime(dayEnd) : LAST_SLOT_END;
   const list = (slots || [])
     .map((s) => ({ id: String(s.id), start: formatTime(s.start) }))
-    .filter((s) => s.id && timeToMinutes(s.start) != null)
+    .filter((s) => s.id && s.id !== "" && timeToMinutes(s.start) != null)
     .sort((a, b) => Number(a.id) - Number(b.id));
 
   return list.map((s, i) => ({
     id: s.id,
     start: s.start,
-    end: list[i + 1] ? list[i + 1].start : LAST_SLOT_END,
+    end: list[i + 1] ? list[i + 1].start : endDefault,
   }));
 }
 
@@ -200,6 +204,8 @@ function classifyMarker(marker) {
 
 const DAY_RE = /^\(\s*([^)]+?)\s*\)\s*$/u;
 const SLOT_RE = /^@\[(\d+)\]\s*\{\s*(\d{1,2}:\d{2})\s*\}\s*$/u;
+/** Конец дня: @[] {22:30} — конец последнего слота */
+const DAY_END_RE = /^@\[\]\s*\{\s*(\d{1,2}:\d{2})\s*\}\s*$/u;
 const LIST_REF_SLOT_RE = /^\[\{(\d+)\}\]\s*@\((\d+)\)\s*(?:\[\s*(\d+)\s*н\s*\])?\s*$/u;
 const LIST_REF_RE = /^\[\{(\d+)\}\]\s*(?:\[\s*(\d+)\s*н\s*\])?\s*$/u;
 const LIST_DEF_RE = /^\[\{(\d+)\}\]\s*\{\s*(.*?)\s*\}\s*$/u;
@@ -248,6 +254,14 @@ export function parseTaskCode(text) {
     }
 
     const trimmed = line.trim();
+
+    const dayEndMatch = trimmed.match(DAY_END_RE);
+    if (dayEndMatch && current) {
+      days[current].dayEnd = formatTime(dayEndMatch[1]);
+      lastParent = null;
+      lastList = null;
+      continue;
+    }
 
     const slotMatch = trimmed.match(SLOT_RE);
     if (slotMatch && current) {
@@ -374,7 +388,7 @@ export function parseTaskCode(text) {
   }
 
   for (const d of DAYS) {
-    days[d].slots = finalizeSlots(days[d].slots);
+    days[d].slots = finalizeSlots(days[d].slots, days[d].dayEnd);
   }
 
   return { days, lists };
@@ -408,9 +422,12 @@ export function serializeToCode(store) {
   for (const day of DAYS) {
     lines.push(`(${day})`);
     const dayData = ensureDay(store, day);
-    const slots = finalizeSlots(dayData.slots);
+    const slots = finalizeSlots(dayData.slots, dayData.dayEnd);
     for (const slot of slots) {
       lines.push(`@[${slot.id}] {${slot.start}}`);
+    }
+    if (dayData.dayEnd) {
+      lines.push(`@[] {${formatTime(dayData.dayEnd)}}`);
     }
     for (const item of dayData.items || []) {
       if (item.kind === "listref" && item.listId) {
@@ -490,7 +507,8 @@ export function resolveDayItems(store, dayName) {
  */
 export function groupDayBySlots(store, dayName, dateKey = null) {
   const key = dateKey || dateKeyForDayName(dayName);
-  const slots = finalizeSlots(getDaySlots(store, dayName));
+  const day = ensureDay(store, dayName);
+  const slots = finalizeSlots(day.slots, day.dayEnd);
   const items = resolveDayItems(store, dayName).filter((it) =>
     isItemVisibleOnDate(it, key)
   );
@@ -604,9 +622,11 @@ export function applyCode(store, codeText) {
       const p = prevItems.find((x) => x.kind !== "listref" && x.title === item.title);
       return mergeItemStatus(p, item, day);
     });
+    const dayEnd = parsed.days[day]?.dayEnd || null;
     store[day] = {
-      slots: finalizeSlots(parsed.days[day]?.slots || []),
+      slots: finalizeSlots(parsed.days[day]?.slots || [], dayEnd),
       items: nextItems,
+      dayEnd,
     };
   }
 
@@ -672,16 +692,22 @@ export function migrateFromV1(old) {
     };
   }
 
+  if (old.notes && typeof old.notes === "object") {
+    store.notes = { ...old.notes };
+  }
+
   // уже v2 с массивами дней
   if (DAYS.some((d) => Array.isArray(old[d]) || old[d]?.items)) {
     for (const d of DAYS) {
       const raw = old[d];
       if (Array.isArray(raw)) {
-        store[d] = { slots: [], items: raw.map((x) => ({ ...x })) };
+        store[d] = { slots: [], items: raw.map((x) => ({ ...x })), dayEnd: null };
       } else if (raw?.items) {
+        const dayEnd = raw.dayEnd || null;
         store[d] = {
-          slots: finalizeSlots(raw.slots || []),
+          slots: finalizeSlots(raw.slots || [], dayEnd),
           items: (raw.items || []).map((x) => ({ ...x })),
+          dayEnd,
         };
       }
     }
@@ -691,12 +717,14 @@ export function migrateFromV1(old) {
   if (old.template) {
     const parsed = parseTaskCode(old.template);
     for (const d of DAYS) {
+      const dayEnd = parsed.days[d]?.dayEnd || null;
       store[d] = {
-        slots: finalizeSlots(parsed.days[d]?.slots || []),
+        slots: finalizeSlots(parsed.days[d]?.slots || [], dayEnd),
         items: (parsed.days[d]?.items || []).map((item) => ({
           ...item,
           tasks: (item.tasks || []).map((t) => ({ ...t })),
         })),
+        dayEnd,
       };
     }
     for (const [id, list] of Object.entries(parsed.lists || {})) {
