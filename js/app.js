@@ -64,6 +64,7 @@ const state = {
   listsEditMode: false,
   notesEditMode: false,
   editingNoteId: null,
+  noteContentEditMode: false,
   noteDraftOriginal: "",
   addTarget: null, // null | { listId } | { newList: true }
   expanded: new Set(),
@@ -112,6 +113,9 @@ function initTelegram() {
 
   try {
     w.SettingsButton?.hide?.();
+    w.SettingsButton?.onClick?.(() => {
+      if (state.editingNoteId) toggleNoteContentEdit();
+    });
   } catch (_) {}
 }
 
@@ -121,9 +125,15 @@ function syncTelegramChrome() {
   try {
     if (state.editingNoteId) {
       w.BackButton.show();
+      try {
+        w.SettingsButton?.show?.();
+      } catch (_) {}
       document.title = "Заметка";
       return;
     }
+    try {
+      w.SettingsButton?.hide?.();
+    } catch (_) {}
     if (state.tab === "streak" || state.tab === "lists" || state.tab === "notes") {
       w.BackButton.show();
       document.title =
@@ -133,6 +143,27 @@ function syncTelegramChrome() {
       document.title = "Планер";
     }
   } catch (_) {}
+}
+
+function syncNoteContentEditUi() {
+  const ed = getNoteEditorEl();
+  const bar = $(".note-format-bar");
+  const on = !!state.noteContentEditMode;
+  document.body.classList.toggle("note-content-edit", on);
+  if (ed) {
+    ed.contentEditable = on ? "true" : "false";
+    ed.classList.toggle("readonly", !on);
+  }
+  if (bar) bar.hidden = !on;
+  if (on) setTimeout(() => ed?.focus(), 30);
+}
+
+function toggleNoteContentEdit(force) {
+  if (!state.editingNoteId) return;
+  state.noteContentEditMode =
+    typeof force === "boolean" ? force : !state.noteContentEditMode;
+  syncNoteContentEditUi();
+  tg()?.HapticFeedback?.impactOccurred?.("light");
 }
 
 function syncSideNav() {
@@ -560,6 +591,7 @@ function openNoteEditor(noteId) {
   const note = state.store.notes[String(noteId)];
   if (!note) return;
   state.editingNoteId = String(noteId);
+  state.noteContentEditMode = false;
   const ed = getNoteEditorEl();
   if (ed) {
     ed.innerHTML = storedToEditorHtml(note.text || "");
@@ -573,8 +605,8 @@ function openNoteEditor(noteId) {
     state.noteDraftOriginal = note.text || "";
   }
   openModal("modal-note");
+  syncNoteContentEditUi();
   syncTelegramChrome();
-  setTimeout(() => ed?.focus(), 50);
 }
 
 /** Выход из заметки: сохранить только если содержимое изменилось */
@@ -589,7 +621,9 @@ function closeNoteEditor() {
     state.store.notes[id].updatedAt = new Date().toISOString();
   }
   state.editingNoteId = null;
+  state.noteContentEditMode = false;
   state.noteDraftOriginal = "";
+  document.body.classList.remove("note-content-edit");
   $("#modal-note")?.classList.add("hidden");
   renderNotes();
   syncTelegramChrome();

@@ -174,8 +174,8 @@
   <!-- Редактор заметки (полный экран, выход — BackButton) -->
   <div id="modal-note" class="modal hidden" role="dialog" aria-modal="true" aria-label="Заметка">
     <div class="modal-sheet note-sheet">
-      <div id="note-editor" class="note-editor-area" contenteditable="true" spellcheck="true" data-placeholder="Текст заметки…"></div>
-      <div class="note-format-bar" aria-label="Форматирование">
+      <div id="note-editor" class="note-editor-area readonly" contenteditable="false" spellcheck="true" data-placeholder="Текст заметки…"></div>
+      <div class="note-format-bar" aria-label="Форматирование" hidden>
         <div class="note-format-pill">
           <button type="button" class="note-fmt-btn" data-note-fmt="bullet" title="Список" aria-label="Маркированный список">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">

@@ -1486,6 +1486,15 @@ body.notes-edit-mode .note-card {
   -webkit-user-select: text;
 }
 
+.note-editor-area.readonly {
+  user-select: text;
+  caret-color: transparent;
+}
+
+.note-format-bar[hidden] {
+  display: none !important;
+}
+
 .note-editor-area:empty::before,
 .note-editor-area[data-empty="1"]::before {
   content: attr(data-placeholder);
