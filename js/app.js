@@ -150,7 +150,6 @@ function syncNoteContentEditUi() {
   const bar = $(".note-format-bar");
   const chip = $("#note-id-chip");
   const on = !!state.noteContentEditMode;
-  const open = !!state.editingNoteId;
   document.body.classList.toggle("note-content-edit", on);
   if (ed) {
     ed.contentEditable = on ? "true" : "false";
@@ -159,10 +158,7 @@ function syncNoteContentEditUi() {
   if (chip && state.editingNoteId) {
     chip.textContent = `$${state.editingNoteId}`;
   }
-  if (bar) {
-    bar.hidden = !open;
-    bar.classList.toggle("fmt-tools-on", on);
-  }
+  if (bar) bar.hidden = !on;
   if (on) setTimeout(() => ed?.focus(), 30);
 }
 
@@ -659,10 +655,7 @@ function closeNoteEditor() {
   state.noteDraftOriginal = "";
   document.body.classList.remove("note-content-edit");
   const bar = $(".note-format-bar");
-  if (bar) {
-    bar.hidden = true;
-    bar.classList.remove("fmt-tools-on");
-  }
+  if (bar) bar.hidden = true;
   $("#modal-note")?.classList.add("hidden");
   renderNotes();
   syncTelegramChrome();
@@ -857,7 +850,10 @@ function closeNotePickMenu() {
   const menu = $("#note-pick-menu");
   const btn = $("#btn-pick-note");
   if (menu) menu.classList.add("hidden");
-  if (btn) btn.setAttribute("aria-expanded", "false");
+  if (btn) {
+    btn.setAttribute("aria-expanded", "false");
+    btn.classList.remove("open");
+  }
 }
 
 function renderNotePickMenu() {
@@ -873,9 +869,7 @@ function renderNotePickMenu() {
   menu.innerHTML = entries
     .map(([id]) => {
       const line = noteFirstLine(id);
-      return `<button type="button" class="note-pick-item" role="option" data-pick-note="${escapeHtml(id)}">
-        <span class="note-pick-id">$${escapeHtml(id)}</span>${escapeHtml(line)}
-      </button>`;
+      return `<button type="button" class="note-pick-item" role="option" data-pick-note="${escapeHtml(id)}">${escapeHtml(line)}</button>`;
     })
     .join("");
 }
@@ -889,6 +883,7 @@ function toggleNotePickMenu() {
     renderNotePickMenu();
     menu.classList.remove("hidden");
     btn.setAttribute("aria-expanded", "true");
+    btn.classList.add("open");
   } else {
     closeNotePickMenu();
   }
