@@ -134,7 +134,15 @@
     <div class="modal-sheet">
       <h2 id="modal-add-title">Новая задача</h2>
       <input type="text" id="add-task-input" class="modal-input" placeholder="Название задачи" maxlength="200" autocomplete="off" />
-      <input type="text" id="add-task-desc" class="modal-input" placeholder="Описание (необязательно, до 256)" maxlength="256" autocomplete="off" />
+      <div class="modal-desc-row">
+        <input type="text" id="add-task-desc" class="modal-input" placeholder="Описание (необязательно, до 256)" maxlength="256" autocomplete="off" />
+        <button type="button" id="btn-pick-note" class="modal-desc-menu-btn" aria-label="Привязать заметку" aria-haspopup="listbox" aria-expanded="false" title="Заметка">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+        <div id="note-pick-menu" class="note-pick-menu hidden" role="listbox" aria-label="Заметки"></div>
+      </div>
       <div class="modal-actions sticky-group">
         <button type="button" class="modal-btn ghost" data-close="modal-add">Отмена</button>
         <button type="button" class="modal-btn accent" id="btn-confirm-add">Добавить</button>
@@ -177,6 +185,7 @@
       <div id="note-editor" class="note-editor-area readonly" contenteditable="false" spellcheck="true" data-placeholder="Текст заметки…"></div>
       <div class="note-format-bar" aria-label="Форматирование" hidden>
         <div class="note-format-pill">
+          <span class="note-id-chip" id="note-id-chip" title="Номер заметки для ссылки $N" aria-label="Номер заметки">$1</span>
           <button type="button" class="note-fmt-btn" data-note-fmt="bullet" title="Список" aria-label="Маркированный список">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/>
@@ -214,6 +223,7 @@
         <p><strong>Слот:</strong> <code>@[1] {09:00}</code></p>
         <p><strong>Конец дня:</strong> <code>@[] {22:30}</code> — конец последнего слота (по умолчанию 22:00)</p>
         <p><strong>Задача:</strong> <code>[] @(1) { Название | описание }</code></p>
+        <p><strong>Заметка:</strong> <code>| $3</code> — вместо описания, info открывает заметку №3</p>
         <p><strong>Маркеры:</strong> <code>[]</code> ежедневно, <code>[x]</code> один раз, <code>[xx]</code> раз в неделю</p>
         <p><strong>Группа:</strong> <code>[{}] @(1) { Дела }</code> и пункты <code>- { … }</code></p>
         <p><strong>Повтор:</strong> <code>[ 2н ]</code>, <code>[ 3н ]</code>… после задачи или группы</p>

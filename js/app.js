@@ -148,15 +148,40 @@ function syncTelegramChrome() {
 function syncNoteContentEditUi() {
   const ed = getNoteEditorEl();
   const bar = $(".note-format-bar");
+  const chip = $("#note-id-chip");
   const on = !!state.noteContentEditMode;
+  const open = !!state.editingNoteId;
   document.body.classList.toggle("note-content-edit", on);
   if (ed) {
     ed.contentEditable = on ? "true" : "false";
     ed.classList.toggle("readonly", !on);
   }
-  if (bar) bar.hidden = !on;
+  if (chip && state.editingNoteId) {
+    chip.textContent = `$${state.editingNoteId}`;
+  }
+  if (bar) {
+    bar.hidden = !open;
+    bar.classList.toggle("fmt-tools-on", on);
+  }
   if (on) setTimeout(() => ed?.focus(), 30);
 }
+
+/** Ссылка на заметку в описании: `$3` */
+function parseNoteRef(subtitle) {
+  const m = String(subtitle || "")
+    .trim()
+    .match(/^\$(\d+)$/);
+  return m ? m[1] : null;
+}
+
+function noteFirstLine(noteId) {
+  const note = state.store?.notes?.[String(noteId)];
+  if (!note) return "";
+  const plain = notePreviewText(note.text).trim();
+  if (!plain) return "Пустая заметка";
+  return plain.split(/\n/)[0].trim().slice(0, 80);
+}
+
 
 function toggleNoteContentEdit(force) {
   if (!state.editingNoteId) return;
@@ -232,19 +257,29 @@ function renderDayMenu() {
 }
 
 /** info рядом с названием (когда есть стрелка) */
-function infoInline(id, hasDesc, placeTrailing) {
-  if (!hasDesc || state.editMode || state.listsEditMode || placeTrailing) return "";
+function infoInline(id, subtitle, placeTrailing) {
+  const text = String(subtitle || "").trim();
+  if (!text || state.editMode || state.listsEditMode || placeTrailing) return "";
+  const noteId = parseNoteRef(text);
+  if (noteId) {
+    return `<button type="button" class="info-btn" data-note-open="${escapeHtml(noteId)}" aria-label="Заметка">${INFO_ICON}</button>`;
+  }
   return `<button type="button" class="info-btn" data-desc-toggle="${id}" aria-label="Описание">${INFO_ICON}</button>`;
 }
 
 /** info на месте стрелки (нет подзадач) */
-function infoTrailing(id, hasDesc) {
-  if (!hasDesc || state.editMode || state.listsEditMode) return "";
+function infoTrailing(id, subtitle) {
+  const text = String(subtitle || "").trim();
+  if (!text || state.editMode || state.listsEditMode) return "";
+  const noteId = parseNoteRef(text);
+  if (noteId) {
+    return `<button type="button" class="info-btn trailing" data-note-open="${escapeHtml(noteId)}" aria-label="Заметка">${INFO_ICON}</button>`;
+  }
   return `<button type="button" class="info-btn trailing" data-desc-toggle="${id}" aria-label="Описание">${INFO_ICON}</button>`;
 }
 
 function descBlock(id, text) {
-  if (!text) return "";
+  if (!text || parseNoteRef(text)) return "";
   const open = state.descOpen.has(id);
   return `<div class="task-desc ${open ? "open" : ""}" data-desc-for="${id}">
     <div class="task-desc-inner">${escapeHtml(text)}</div>
@@ -252,7 +287,7 @@ function descBlock(id, text) {
 }
 
 function trailingSlot(opts) {
-  const { id, hasSubs, hasDesc, deleteAttr, doneCount, total, urgent } = opts;
+  const { id, hasSubs, subtitle, deleteAttr, doneCount, total, urgent } = opts;
   if (state.editMode) {
     if (hasSubs) {
       return `<div class="row-trailing edit-trailing">
@@ -274,8 +309,8 @@ function trailingSlot(opts) {
       <button type="button" class="expand-btn" data-expand="${id}" aria-label="Подзадачи">${CHEVRON_ICON}</button>
     </div>`;
   }
-  if (hasDesc) {
-    return infoTrailing(id, true);
+  if (String(subtitle || "").trim()) {
+    return infoTrailing(id, subtitle);
   }
   return `<span class="row-spacer"></span>`;
 }
@@ -305,7 +340,6 @@ function renderTaskCard(item) {
   const expanded = state.expanded.has(id);
   const done = itemIsDone(item);
   const desc = item.subtitle || "";
-  const showDesc = !!desc;
   const { doneCount, total } = subProgress(item.tasks);
   const { isHw, listUrgent } = homeworkMetaForItem(item);
 
@@ -327,7 +361,7 @@ function renderTaskCard(item) {
                   state.editMode
                     ? `<button type="button" class="delete-btn sub-delete" data-delete-item="${item.index}" data-delete-sub="${si}" aria-label="Удалить подзадачу">${DELETE_ICON}</button>`
                     : subDesc
-                      ? infoTrailing(sid, true)
+                      ? infoTrailing(sid, subDesc)
                       : `<span class="row-spacer"></span>`
                 }
               </div>
@@ -343,12 +377,12 @@ function renderTaskCard(item) {
       <button type="button" class="check ${done ? "done" : ""}" data-toggle-item="${item.index}" ${hasSubs ? 'data-parent-toggle="1"' : ""} aria-label="Готово"></button>
       <div class="title-wrap">
         <span class="task-title ${done ? "done" : ""}">${escapeHtml(item.title)}</span>
-        ${infoInline(id, showDesc, !hasSubs)}
+        ${infoInline(id, desc, !hasSubs)}
       </div>
       ${trailingSlot({
         id,
         hasSubs,
-        hasDesc: showDesc,
+        subtitle: desc,
         deleteAttr: `data-delete-item="${item.index}"`,
         doneCount,
         total,
@@ -624,6 +658,11 @@ function closeNoteEditor() {
   state.noteContentEditMode = false;
   state.noteDraftOriginal = "";
   document.body.classList.remove("note-content-edit");
+  const bar = $(".note-format-bar");
+  if (bar) {
+    bar.hidden = true;
+    bar.classList.remove("fmt-tools-on");
+  }
   $("#modal-note")?.classList.add("hidden");
   renderNotes();
   syncTelegramChrome();
@@ -680,7 +719,7 @@ function renderLists() {
           <button type="button" class="check ${done ? "done" : ""}" data-list-toggle="${listId}" data-parent-toggle="1" aria-label="Готово"></button>
           <div class="title-wrap">
             <span class="task-title ${done ? "done" : ""}">${escapeHtml(list.title)}</span>
-            ${infoInline(id, !!list.subtitle, !(tasks.length > 0) || state.listsEditMode)}
+            ${infoInline(id, list.subtitle || "", !(tasks.length > 0) || state.listsEditMode)}
           </div>
           ${
             state.listsEditMode
@@ -694,7 +733,7 @@ function renderLists() {
                     <button type="button" class="expand-btn" data-expand="${id}" aria-label="Пункты">${CHEVRON_ICON}</button>
                   </div>`
                 : list.subtitle
-                  ? infoTrailing(id, true)
+                  ? infoTrailing(id, list.subtitle)
                   : `<span class="row-spacer"></span>`
           }
         </div>
@@ -716,7 +755,7 @@ function renderLists() {
                       state.listsEditMode
                         ? `<button type="button" class="delete-btn sub-delete" data-delete-list="${listId}" data-delete-list-sub="${si}" aria-label="Удалить пункт">${DELETE_ICON}</button>`
                         : subDesc
-                          ? infoTrailing(sid, true)
+                          ? infoTrailing(sid, subDesc)
                           : `<span class="row-spacer"></span>`
                     }
                   </div>
@@ -814,6 +853,47 @@ function toggleListsEdit(force) {
   renderLists();
 }
 
+function closeNotePickMenu() {
+  const menu = $("#note-pick-menu");
+  const btn = $("#btn-pick-note");
+  if (menu) menu.classList.add("hidden");
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+
+function renderNotePickMenu() {
+  const menu = $("#note-pick-menu");
+  if (!menu) return;
+  const entries = Object.entries(state.store.notes || {}).sort(
+    (a, b) => Number(a[0]) - Number(b[0])
+  );
+  if (!entries.length) {
+    menu.innerHTML = `<div class="note-pick-empty">Нет заметок</div>`;
+    return;
+  }
+  menu.innerHTML = entries
+    .map(([id]) => {
+      const line = noteFirstLine(id);
+      return `<button type="button" class="note-pick-item" role="option" data-pick-note="${escapeHtml(id)}">
+        <span class="note-pick-id">$${escapeHtml(id)}</span>${escapeHtml(line)}
+      </button>`;
+    })
+    .join("");
+}
+
+function toggleNotePickMenu() {
+  const menu = $("#note-pick-menu");
+  const btn = $("#btn-pick-note");
+  if (!menu || !btn) return;
+  const open = menu.classList.contains("hidden");
+  if (open) {
+    renderNotePickMenu();
+    menu.classList.remove("hidden");
+    btn.setAttribute("aria-expanded", "true");
+  } else {
+    closeNotePickMenu();
+  }
+}
+
 function openAddNewListModal() {
   state.addTarget = { newList: true };
   $("#modal-add-title").textContent = "Новый список";
@@ -821,6 +901,7 @@ function openAddNewListModal() {
   $("#add-task-input").placeholder = "Название списка";
   $("#add-task-desc").value = "";
   $("#add-task-desc").placeholder = "Описание (необязательно, до 256)";
+  closeNotePickMenu();
   openModal("modal-add");
   setTimeout(() => $("#add-task-input").focus(), 50);
 }
@@ -1064,6 +1145,7 @@ function closeModal(id) {
   if (id === "modal-add") {
     $("#add-task-input").placeholder = "Название задачи";
     $("#add-task-desc").placeholder = "Описание (необязательно, до 256)";
+    closeNotePickMenu();
   }
 }
 
@@ -1082,6 +1164,7 @@ function openAddModal(target = null) {
   }
   $("#add-task-input").value = "";
   $("#add-task-desc").value = "";
+  closeNotePickMenu();
   openModal("modal-add");
   setTimeout(() => $("#add-task-input").focus(), 50);
 }
@@ -1312,6 +1395,18 @@ function bindEvents() {
       return;
     }
 
+    const noteOpen = e.target.closest("[data-note-open]");
+    if (noteOpen) {
+      e.stopPropagation();
+      const nid = noteOpen.dataset.noteOpen;
+      if (!state.store.notes?.[nid]) {
+        tg()?.showAlert?.(`Заметка $${nid} не найдена`);
+        return;
+      }
+      openNoteEditor(nid);
+      return;
+    }
+
     const descToggle = e.target.closest("[data-desc-toggle]");
     if (descToggle) {
       e.stopPropagation();
@@ -1395,6 +1490,18 @@ function bindEvents() {
       return;
     }
 
+    const noteOpen = e.target.closest("[data-note-open]");
+    if (noteOpen) {
+      e.stopPropagation();
+      const nid = noteOpen.dataset.noteOpen;
+      if (!state.store.notes?.[nid]) {
+        tg()?.showAlert?.(`Заметка $${nid} не найдена`);
+        return;
+      }
+      openNoteEditor(nid);
+      return;
+    }
+
     const descToggle = e.target.closest("[data-desc-toggle]");
     if (descToggle) {
       e.stopPropagation();
@@ -1451,6 +1558,29 @@ function bindEvents() {
   $("#btn-confirm-add").addEventListener("click", () => {
     addTask($("#add-task-input").value, $("#add-task-desc").value);
     closeModal("modal-add");
+  });
+
+  $("#btn-pick-note")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleNotePickMenu();
+  });
+
+  $("#note-pick-menu")?.addEventListener("click", (e) => {
+    const item = e.target.closest("[data-pick-note]");
+    if (!item) return;
+    e.stopPropagation();
+    const id = item.dataset.pickNote;
+    const desc = $("#add-task-desc");
+    if (desc) {
+      desc.value = `$${id}`;
+      desc.focus();
+    }
+    closeNotePickMenu();
+    tg()?.HapticFeedback?.impactOccurred?.("light");
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".modal-desc-row")) closeNotePickMenu();
   });
 
   $("#add-task-input").addEventListener("keydown", (e) => {
